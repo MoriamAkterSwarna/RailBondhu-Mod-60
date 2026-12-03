@@ -89,6 +89,24 @@ export type Booking = {
   updatedAt: string;
 };
 
+export type TripBooking = Pick<
+  Booking,
+  | "pnr"
+  | "trainName"
+  | "trainNumber"
+  | "from"
+  | "to"
+  | "date"
+  | "departureTime"
+  | "arrivalTime"
+  | "className"
+  | "coach"
+  | "seats"
+  | "passengers"
+  | "total"
+  | "status"
+>;
+
 export type BookingDraft = {
   trainId: string;
   trainName: string;

@@ -3,20 +3,24 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  ClipboardCheck,
   Plus,
   TrainFront,
+  Ticket,
   UsersRound,
+  Wallet,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { MonthlyBookingsChart } from "@/components/dashboard/MonthlyBookingsChart";
 import { api, fetchStations, type Station } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { fetchOperatorStats, type OperatorStats } from "@/lib/operator";
 import type { Train } from "@/types/train";
 
 export default function OperatorDashboardPage() {
   const { data: session } = authClient.useSession();
   const [trains, setTrains] = useState<Train[]>([]);
   const [stations, setStations] = useState<Station[]>([]);
+  const [stats, setStats] = useState<OperatorStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,11 +33,13 @@ export default function OperatorDashboardPage() {
     Promise.all([
       api<Train[]>(`/trains?operatorId=${encodeURIComponent(operatorId)}`),
       fetchStations(),
+      fetchOperatorStats(operatorId),
     ])
-      .then(([data, stationList]) => {
+      .then(([data, stationList, operatorStats]) => {
         if (active) {
           setTrains(data);
           setStations(stationList);
+          setStats(operatorStats);
           setError(null);
         }
       })
@@ -54,19 +60,37 @@ export default function OperatorDashboardPage() {
     return station ? `${station.city} · ${station.code}` : id;
   };
 
-  const pending = trains.filter((train) => train.status === "pending").length;
-  const published = trains.filter((train) => train.status === "published").length;
-  const totalSeats = trains.reduce(
-    (sum, train) =>
-      sum + train.classes.reduce((classSum, item) => classSum + item.seats, 0),
-    0,
-  );
-
-  const stats = [
-    { label: "My trains", value: trains.length, hint: "Total submitted", icon: TrainFront },
-    { label: "Pending review", value: pending, hint: "With admin", icon: ClipboardCheck },
-    { label: "Published", value: published, hint: "Live in search", icon: TrainFront },
-    { label: "Seats offered", value: totalSeats, hint: "Per trip, all classes", icon: UsersRound },
+  const cards = [
+    {
+      label: "My trains",
+      value: stats ? stats.totalTrains : "—",
+      hint: stats
+        ? `${stats.pendingTrains} awaiting review`
+        : "Loading from database",
+      icon: TrainFront,
+    },
+    {
+      label: "Confirmed bookings",
+      value: stats ? stats.confirmedBookings : "—",
+      hint: stats
+        ? `${stats.totalBookings} total bookings`
+        : "Loading from database",
+      icon: Ticket,
+    },
+    {
+      label: "Passengers carried",
+      value: stats ? stats.totalPassengers : "—",
+      hint: "Across confirmed bookings",
+      icon: UsersRound,
+    },
+    {
+      label: "Confirmed revenue",
+      value: stats
+        ? `৳${stats.revenue.toLocaleString("en-BD")}`
+        : "—",
+      hint: "From confirmed bookings",
+      icon: Wallet,
+    },
   ] as const;
 
   return (
@@ -93,7 +117,7 @@ export default function OperatorDashboardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
+        {cards.map((stat) => {
           const Icon = stat.icon;
           return (
             <div
@@ -114,6 +138,8 @@ export default function OperatorDashboardPage() {
           );
         })}
       </div>
+
+      {stats ? <MonthlyBookingsChart data={stats.monthly} /> : null}
 
       {error && (
         <div

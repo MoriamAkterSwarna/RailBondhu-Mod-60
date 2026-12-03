@@ -3,6 +3,7 @@ import type { SslCommerzInitData } from "sslcommerz-lts";
 import { bookingService } from "../booking/booking.service.js";
 import { env } from "../../config/env.js";
 import { paymentService } from "./payment.service.js";
+import { transactionService } from "./transaction.service.js";
 
 const field = (value: unknown) =>
   typeof value === "string" ? value.trim() : "";
@@ -109,6 +110,25 @@ const init = async (req: Request, res: Response) => {
   }
 };
 
+const listTransactions = async (_req: Request, res: Response) =>
+  res.json(await transactionService.listAll());
+
+const listPassengerTransactions = async (req: Request, res: Response) => {
+  const email = field(req.query.email);
+  if (!email) {
+    return res.status(400).json({ message: "email is required" });
+  }
+  return res.json(await transactionService.listForPassenger(email));
+};
+
+const listOperatorTransactions = async (req: Request, res: Response) => {
+  const operatorId = field(req.query.operatorId);
+  if (!operatorId) {
+    return res.status(400).json({ message: "operatorId is required" });
+  }
+  return res.json(await transactionService.listForOperator(operatorId));
+};
+
 const success = async (req: Request, res: Response) => {
   const tran_id = field(req.body?.tran_id);
   const val_id = field(req.body?.val_id);
@@ -200,6 +220,9 @@ const ipn = async (req: Request, res: Response) => {
 
 export const paymentController = {
   init,
+  listTransactions,
+  listPassengerTransactions,
+  listOperatorTransactions,
   success,
   fail,
   cancel,

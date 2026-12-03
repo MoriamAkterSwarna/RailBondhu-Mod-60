@@ -86,6 +86,24 @@ const listByOperator = async (req: Request, res: Response) => {
   return res.status(200).json(trains);
 };
 
+const statsByOperator = async (req: Request, res: Response) => {
+  const { operatorId } = req.query;
+  if (typeof operatorId !== "string" || !operatorId) {
+    return res.status(400).json({ message: "operatorId is required" });
+  }
+
+  return res.json(await trainService.getStatsByOperator(operatorId));
+};
+
+const bookingsByOperator = async (req: Request, res: Response) => {
+  const { operatorId } = req.query;
+  if (typeof operatorId !== "string" || !operatorId) {
+    return res.status(400).json({ message: "operatorId is required" });
+  }
+
+  return res.json(await trainService.getBookingsByOperator(operatorId));
+};
+
 const getOne = async (req: Request<{ id: string }>, res: Response) => {
   const { id } = req.params;
   if (!id || Array.isArray(id) || !ObjectId.isValid(id)) {
@@ -99,8 +117,15 @@ const getOne = async (req: Request<{ id: string }>, res: Response) => {
   return res.status(200).json(train);
 };
 
+const schedule = async (_req: Request, res: Response) => {
+  return res.json(await trainService.listSchedule());
+};
+
 export const trainController = {
   create,
   listByOperator,
+  statsByOperator,
+  bookingsByOperator,
   getOne,
+  schedule,
 };

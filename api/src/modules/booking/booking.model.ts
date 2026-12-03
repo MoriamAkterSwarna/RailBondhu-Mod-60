@@ -94,4 +94,22 @@ export interface BookingDoc {
   updatedAt: Date;
 }
 
+export type TripBooking = Pick<
+  BookingDoc,
+  | "pnr"
+  | "trainName"
+  | "trainNumber"
+  | "from"
+  | "to"
+  | "date"
+  | "departureTime"
+  | "arrivalTime"
+  | "className"
+  | "coach"
+  | "seats"
+  | "passengers"
+  | "total"
+  | "status"
+>;
+
 export const Booking = db.collection<BookingDoc>("bookings");

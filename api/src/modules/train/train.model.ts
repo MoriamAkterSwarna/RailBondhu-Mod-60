@@ -31,4 +31,41 @@ export interface TrainDoc {
   updatedAt: Date;
 }
 
+export type OperatorStats = {
+  totalTrains: number;
+  pendingTrains: number;
+  publishedTrains: number;
+  rejectedTrains: number;
+  totalBookings: number;
+  confirmedBookings: number;
+  totalPassengers: number;
+  revenue: number;
+  monthly: {
+    month: string;
+    bookings: number;
+    confirmedBookings: number;
+    passengers: number;
+    revenue: number;
+  }[];
+};
+
 export const Train = db.collection<TrainDoc>("trains");
+
+export type ScheduleStation = {
+  code: string;
+  city: string;
+  name: string;
+};
+
+export type ScheduleTrain = {
+  id: string;
+  name: string;
+  number: string;
+  from: ScheduleStation;
+  to: ScheduleStation;
+  departureTime: string;
+  arrivalTime: string;
+  seats: number;
+  minFare: number;
+  status: TrainDoc["status"];
+};

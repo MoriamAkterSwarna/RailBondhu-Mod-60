@@ -8,3 +8,12 @@ paymentRouter.post("/success", paymentController.success);
 paymentRouter.post("/fail", paymentController.fail);
 paymentRouter.post("/cancel", paymentController.cancel);
 paymentRouter.post("/ipn", paymentController.ipn);
+paymentRouter.get("/transactions", paymentController.listTransactions);
+paymentRouter.get(
+  "/transactions/passenger",
+  paymentController.listPassengerTransactions,
+);
+paymentRouter.get(
+  "/transactions/operator",
+  paymentController.listOperatorTransactions,
+);

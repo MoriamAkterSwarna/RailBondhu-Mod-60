@@ -1,80 +1,15 @@
-import Image from "next/image";
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
+import Image from "next/image";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import kamalapurPhoto from "@/app/assets/Photo___Kamalapur_Railway_Station.png";
+import type { ScheduleTrain } from "@/types/schedule";
 
-const filters: {
-  label: string;
-  count: number;
-  active?: boolean;
-}[] = [
-  { label: "All", count: 6, active: true },
-  { label: "Chattogram", count: 2 },
-  { label: "Cox's Bazar", count: 2 },
-  { label: "Sylhet", count: 1 },
-  { label: "Rajshahi", count: 1 },
-] as const;
+type SeatLevel = "available" | "low" | "soldout";
 
-const departures: {
-  time: string;
-  name: string;
-  destination: string;
-  seats: string;
-  status: "available" | "low" | "soldout";
-  highlighted?: boolean;
-}[] = [
-  {
-    time: "06:15",
-    name: "Parjotak Express",
-    destination: "to Cox's Bazar",
-    seats: "212 seats",
-    status: "available" as const,
-  },
-  {
-    time: "06:40",
-    name: "Parabat Express",
-    destination: "to Sylhet",
-    seats: "88 seats",
-    status: "available" as const,
-    highlighted: true,
-  },
-  {
-    time: "07:00",
-    name: "Sonar Bangla Express",
-    destination: "to Chattogram",
-    seats: "9 left",
-    status: "low" as const,
-  },
-  {
-    time: "14:45",
-    name: "Silk City Express",
-    destination: "to Rajshahi",
-    seats: "140 seats",
-    status: "available" as const,
-  },
-  {
-    time: "16:30",
-    name: "Subarna Express",
-    destination: "to Chattogram",
-    seats: "Sold out",
-    status: "soldout" as const,
-  },
-  {
-    time: "22:30",
-    name: "Cox's Bazar Express",
-    destination: "to Cox's Bazar",
-    seats: "42 seats",
-    status: "available" as const,
-  },
-] as const;
-
-function SeatStatus({
-  status,
-  label,
-}: {
-  status: "available" | "low" | "soldout";
-  label: string;
-}) {
+function SeatStatus({ status, label }: { status: SeatLevel; label: string }) {
   const dotColor =
     status === "low"
       ? "bg-amber-500"
@@ -82,22 +17,50 @@ function SeatStatus({
         ? "bg-muted-foreground/40"
         : "bg-[#15653D]";
 
-  const textColor =
-    status === "low"
-      ? "text-amber-600"
-      : status === "soldout"
-        ? "text-muted-foreground"
-        : "text-muted-foreground";
-
   return (
-    <span className={`flex items-center gap-1.5 text-sm ${textColor}`}>
+    <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
       <span className={`size-1.5 rounded-full ${dotColor}`} aria-hidden />
       {label}
     </span>
   );
 }
 
-export function DeparturesSection() {
+export function DeparturesSection({
+  trips,
+  date,
+  error,
+}: {
+  trips: ScheduleTrain[];
+  date: string;
+  error?: string;
+}) {
+  const [destination, setDestination] = useState("All");
+
+  const destinations = Array.from(
+    new Set(trips.map((trip) => trip.to.city || trip.to.code)),
+  );
+  const filters = [
+    { label: "All", count: trips.length },
+    ...destinations.map((city) => ({
+      label: city,
+      count: trips.filter(
+        (trip) => (trip.to.city || trip.to.code) === city,
+      ).length,
+    })),
+  ];
+
+  const visible = trips.filter(
+    (trip) =>
+      destination === "All" ||
+      (trip.to.city || trip.to.code) === destination,
+  );
+
+  const formattedDate = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+  }).format(new Date(`${date}T00:00:00`));
+
   return (
     <section
       aria-labelledby="departures-heading"
@@ -110,11 +73,11 @@ export function DeparturesSection() {
               id="departures-heading"
               className="text-3xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-4xl md:text-5xl"
             >
-              Kamalapur, right now.
+              On the rails today.
             </h2>
             <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground">
-              Most intercity trains from Dhaka leave from Kamalapur Railway
-              Station. See what is departing today, then pick your seat.
+              Trains currently on the schedule. Pick one to see seats and fares
+              for your journey date.
             </p>
 
             <figure className="mt-8">
@@ -145,20 +108,14 @@ export function DeparturesSection() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-xl font-semibold text-foreground">
-                  Departures from Kamalapur
+                  Upcoming departures
                 </h3>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="size-1.5 rounded-full bg-[#15653D]"
-                      aria-hidden
-                    />
-                    Wed, 18 Nov · updated 2 min ago
-                  </span>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  {formattedDate} · {trips.length} trains on the schedule
                 </p>
               </div>
               <Link
-                href="#"
+                href="/search"
                 className="inline-flex items-center gap-1 text-sm font-medium text-[#15653D] transition-colors hover:text-[#15653D]/80"
               >
                 Full timetable
@@ -176,86 +133,86 @@ export function DeparturesSection() {
                   key={filter.label}
                   type="button"
                   role="tab"
-                  aria-selected={filter.active ?? false}
+                  aria-selected={destination === filter.label}
+                  onClick={() => setDestination(filter.label)}
                   className={`-mb-px flex items-baseline gap-1.5 border-b-2 pb-3 text-sm transition-colors ${
-                    filter.active
+                    destination === filter.label
                       ? "border-foreground font-medium text-foreground"
                       : "border-transparent text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {filter.label}
-                  <span
-                    className={`text-xs ${
-                      filter.active
-                        ? "text-foreground"
-                        : "text-muted-foreground/80"
-                    }`}
-                  >
+                  <span className="text-xs text-muted-foreground">
                     {filter.count}
                   </span>
                 </button>
               ))}
             </div>
 
-            <ul className="mt-1">
-              {departures.map((trip) => (
-                <li key={`${trip.time}-${trip.name}`}>
-                  <button
-                    type="button"
-                    className={`flex w-full items-center gap-3 border-b border-border px-3 py-4 text-left transition-colors sm:gap-4 ${
-                      trip.highlighted
-                        ? "bg-muted/70"
-                        : "hover:bg-muted/50"
-                    } ${trip.status === "soldout" ? "opacity-70" : ""}`}
-                  >
-                    <span
-                      className={`w-14 shrink-0 text-base font-semibold tabular-nums sm:w-16 sm:text-lg ${
-                        trip.status === "soldout"
-                          ? "text-muted-foreground"
-                          : "text-foreground"
-                      }`}
-                    >
-                      {trip.time}
-                    </span>
-
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={`block truncate text-sm font-semibold sm:text-base ${
-                          trip.status === "soldout"
-                            ? "text-muted-foreground"
-                            : "text-foreground"
+            {error ? (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            ) : (
+              <ul className="mt-1">
+                {visible.map((trip, index) => {
+                const level: SeatLevel =
+                  trip.seats === 0
+                    ? "soldout"
+                    : trip.seats <= 10
+                      ? "low"
+                      : "available";
+                  return (
+                    <li key={trip.id}>
+                      <Link
+                        href={`/search?from=${encodeURIComponent(trip.from.code)}&to=${encodeURIComponent(trip.to.code)}&date=${date}`}
+                        className={`flex w-full items-center gap-3 border-b border-border px-3 py-4 text-left transition-colors hover:bg-muted/50 sm:gap-4 ${
+                          index === 0 ? "bg-muted/40" : ""
                         }`}
                       >
-                        {trip.name}
-                      </span>
-                      <span className="mt-0.5 block truncate text-sm text-muted-foreground">
-                        {trip.destination}
-                      </span>
-                    </span>
-
-                    <span className="hidden shrink-0 sm:block">
-                      <SeatStatus status={trip.status} label={trip.seats} />
-                    </span>
-
-                    {trip.highlighted ? (
-                      <span className="hidden shrink-0 items-center gap-1 text-sm font-medium text-[#15653D] lg:flex">
-                        Select seats
-                        <ArrowRight className="size-4" aria-hidden />
-                      </span>
-                    ) : (
-                      <ChevronRight
-                        className="size-4 shrink-0 text-muted-foreground"
-                        aria-hidden
-                      />
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
+                        <span className="w-14 shrink-0 text-base font-semibold tabular-nums text-foreground sm:w-16 sm:text-lg">
+                          {trip.departureTime}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-foreground sm:text-base">
+                            {trip.name}
+                          </span>
+                          <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+                            to {trip.to.city || trip.to.code} · from{" "}
+                            {trip.from.city || trip.from.code}
+                          </span>
+                        </span>
+                        <span className="hidden shrink-0 sm:block">
+                          <SeatStatus
+                            status={level}
+                            label={
+                              trip.seats === 0
+                                ? "No seats"
+                                : `${trip.seats} seats`
+                            }
+                          />
+                        </span>
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
+                {visible.length === 0 ? (
+                  <li className="px-3 py-12 text-center text-sm text-muted-foreground">
+                    No trains are on the schedule yet.
+                  </li>
+                ) : null}
+              </ul>
+            )}
 
             <p className="mt-4 text-xs text-muted-foreground">
-              Sample schedule for layout. Times and seats come from the live
-              trips API.
+              Times and seat counts come from the live train database.
             </p>
           </div>
         </div>

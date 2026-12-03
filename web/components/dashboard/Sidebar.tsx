@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -16,6 +17,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { fetchAdminStats, type AdminStats } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
 export type DashboardRole = "admin" | "operator" | "passenger";
@@ -24,7 +26,6 @@ type NavItem = {
   label: string;
   href: string;
   icon: LucideIcon;
-  badge?: string;
 };
 
 type NavSection = {
@@ -40,20 +41,6 @@ const accountSection: NavSection = {
   ],
 };
 
-const adminAccountSection: NavSection = {
-  label: "My trips",
-  items: accountSection.items,
-};
-
-const operationsSection: NavSection = {
-  label: "Operations",
-  items: [
-    { label: "Dashboard", href: "/dashboard/operator", icon: LayoutDashboard },
-    { label: "My trains", href: "/dashboard/operator/trains", icon: TrainFront },
-    { label: "My trips", href: "/dashboard/operator/trips", icon: Route },
-  ],
-};
-
 const operatorOperationsSection: NavSection = {
   label: "Operations",
   items: [
@@ -65,6 +52,11 @@ const operatorOperationsSection: NavSection = {
       icon: Plus,
     },
     { label: "My trips", href: "/dashboard/operator/trips", icon: Route },
+    {
+      label: "Transactions",
+      href: "/dashboard/operator/transactions",
+      icon: Wallet,
+    },
   ],
 };
 
@@ -93,7 +85,6 @@ const sectionsByRole: Record<DashboardRole, NavSection[]> = {
           label: "Train approvals",
           href: "/dashboard/admin/train-approvals",
           icon: ClipboardCheck,
-          badge: "4",
         },
         {
           label: "Stations",
@@ -104,12 +95,20 @@ const sectionsByRole: Record<DashboardRole, NavSection[]> = {
           label: "Bookings",
           href: "/dashboard/admin/bookings",
           icon: Ticket,
-          badge: "37",
+        },
+        {
+          label: "My trips",
+          href: "/dashboard/admin/trips",
+          icon: Route,
+        },
+        {
+          label: "Transactions",
+          href: "/dashboard/admin/transactions",
+          icon: Wallet,
         },
       ],
     },
-    operationsSection,
-    adminAccountSection,
+    accountSection,
   ],
   operator: [operatorOperationsSection, operatorAccountSection],
   passenger: [
@@ -140,7 +139,28 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const [stats, setStats] = useState<AdminStats | null>(null);
   const sections = [...sectionsByRole[role], searchSection];
+
+  useEffect(() => {
+    if (role !== "admin") return;
+    let active = true;
+    fetchAdminStats()
+      .then((result) => {
+        if (active) setStats(result);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [role]);
+
+  const badgeFor = (href: string) => {
+    if (role !== "admin" || !stats) return undefined;
+    if (href === "/dashboard/admin/train-approvals") return String(stats.pendingTrains);
+    if (href === "/dashboard/admin/bookings") return String(stats.totalBookings);
+    return undefined;
+  };
 
   return (
     <nav
@@ -187,11 +207,11 @@ export function Sidebar({
                     >
                       <Icon className="size-4 shrink-0" aria-hidden />
                       <span className="flex-1 truncate">{item.label}</span>
-                      {item.badge && (
+                      {badgeFor(item.href) ? (
                         <span className="rounded-full bg-[#15653D]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#15653D]">
-                          {item.badge}
+                          {badgeFor(item.href)}
                         </span>
-                      )}
+                      ) : null}
                     </Link>
                   </li>
                 );

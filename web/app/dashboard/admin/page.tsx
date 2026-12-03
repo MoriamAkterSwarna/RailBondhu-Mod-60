@@ -1,75 +1,99 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  CalendarDays,
   ClipboardCheck,
-  MessageSquareWarning,
+  HandCoins,
   Ticket,
+  TrainFront,
   Users,
 } from "lucide-react";
-
-const stats = [
-  {
-    label: "Total bookings",
-    value: "2,847",
-    hint: "+12.5% this month",
-    icon: Ticket,
-  },
-  {
-    label: "Train approvals",
-    value: "4",
-    hint: "Awaiting review",
-    icon: ClipboardCheck,
-  },
-  {
-    label: "Registered users",
-    value: "18,462",
-    hint: "+326 this week",
-    icon: Users,
-  },
-  {
-    label: "Open complaints",
-    value: "12",
-    hint: "3 marked urgent",
-    icon: MessageSquareWarning,
-  },
-] as const;
-
-const approvals = [
-  { train: "Shovan Express", route: "Dhaka → Chattogram", submitted: "Today, 09:24" },
-  { train: "Kapotaksha Express", route: "Dhaka → Khulna", submitted: "Today, 08:10" },
-  { train: "Parjatak Express", route: "Dhaka → Cox's Bazar", submitted: "Yesterday, 17:45" },
-  { train: "Tista Express", route: "Dhaka → Rangpur", submitted: "Yesterday, 15:02" },
-] as const;
-
-const quickActions = [
-  {
-    label: "Review train approvals",
-    description: "4 pending requests",
-    href: "/dashboard/admin/train-approvals",
-    icon: ClipboardCheck,
-  },
-  {
-    label: "Update schedule",
-    description: "Manage departures",
-    href: "/dashboard/admin/schedule",
-    icon: CalendarDays,
-  },
-  {
-    label: "View bookings",
-    description: "37 new bookings",
-    href: "/dashboard/admin/bookings",
-    icon: Ticket,
-  },
-  {
-    label: "Handle complaints",
-    description: "12 open tickets",
-    href: "/dashboard/admin/complaints",
-    icon: MessageSquareWarning,
-  },
-] as const;
+import { MonthlyBookingsChart } from "@/components/dashboard/MonthlyBookingsChart";
+import { fetchAdminStats, fetchAdminTrains, type AdminStats, type AdminTrain } from "@/lib/admin";
 
 export default function AdminDashboardPage() {
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [pending, setPending] = useState<AdminTrain[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchAdminStats(), fetchAdminTrains()])
+      .then(([nextStats, trains]) => {
+        if (!active) return;
+        setStats(nextStats);
+        setPending(trains.filter((train) => train.status === "pending").slice(0, 4));
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : "Could not load dashboard data");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const cards = [
+    {
+      label: "Total bookings",
+      value: stats ? String(stats.totalBookings) : "—",
+      hint: stats
+        ? `${stats.confirmedBookings} confirmed · ${stats.pendingBookings} awaiting payment`
+        : "Loading from database",
+      icon: Ticket,
+    },
+    {
+      label: "Train approvals",
+      value: stats ? String(stats.pendingTrains) : "—",
+      hint: stats ? `${stats.publishedTrains} published trains` : "Loading from database",
+      icon: ClipboardCheck,
+    },
+    {
+      label: "Registered users",
+      value: stats ? String(stats.registeredUsers) : "—",
+      hint: stats
+        ? `${stats.totalPassengers.toLocaleString("en-BD")} passengers · ${stats.totalStations} stations`
+        : "Loading from database",
+      icon: Users,
+    },
+    {
+      label: "Confirmed revenue",
+      value: stats ? `৳${stats.revenue.toLocaleString("en-BD")}` : "—",
+      hint: stats ? `From ${stats.confirmedBookings} confirmed bookings` : "Loading from database",
+      icon: HandCoins,
+    },
+  ] as const;
+
+  const actions = [
+    {
+      label: "Review train approvals",
+      description: `${stats?.pendingTrains ?? 0} pending requests`,
+      href: "/dashboard/admin/train-approvals",
+      icon: ClipboardCheck,
+    },
+    {
+      label: "View bookings",
+      description: `${stats?.totalBookings ?? 0} total bookings`,
+      href: "/dashboard/admin/bookings",
+      icon: Ticket,
+    },
+    {
+      label: "Manage stations",
+      description: `${stats?.totalStations ?? 0} stations on file`,
+      href: "/dashboard/admin/stations",
+      icon: TrainFront,
+    },
+    {
+      label: "Search trains",
+      description: `${stats?.publishedTrains ?? 0} published trains`,
+      href: "/search",
+      icon: ArrowUpRight,
+    },
+  ] as const;
+
   return (
     <div className="space-y-6">
       <div>
@@ -77,12 +101,18 @@ export default function AdminDashboardPage() {
           Overview
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Here is what is happening across RailBondhu today.
+          Live numbers from RailBondhu&apos;s database.
         </p>
       </div>
 
+      {error ? (
+        <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
+        {cards.map((stat) => {
           const Icon = stat.icon;
           return (
             <div
@@ -104,6 +134,8 @@ export default function AdminDashboardPage() {
         })}
       </div>
 
+      {stats ? <MonthlyBookingsChart data={stats.monthly} /> : null}
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section
           aria-labelledby="approvals-heading"
@@ -118,7 +150,7 @@ export default function AdminDashboardPage() {
                 Pending train approvals
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                4 requests are waiting for your review
+                {stats?.pendingTrains ?? 0} requests are waiting for your review
               </p>
             </div>
             <Link
@@ -131,24 +163,33 @@ export default function AdminDashboardPage() {
           </div>
 
           <ul className="mt-4 divide-y divide-border">
-            {approvals.map((approval) => (
+            {pending.map((train) => (
               <li
-                key={approval.train}
+                key={train.id}
                 className="flex items-center justify-between gap-4 py-3"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">
-                    {approval.train}
+                    {train.name} #{train.number}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {approval.route}
+                    {train.from.city || train.from.code} →{" "}
+                    {train.to.city || train.to.code} · {train.operator.name}
                   </p>
                 </div>
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  {approval.submitted}
+                  {new Date(train.createdAt).toLocaleDateString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                  })}
                 </span>
               </li>
             ))}
+            {pending.length === 0 ? (
+              <li className="py-6 text-center text-sm text-muted-foreground">
+                No trains are waiting for approval.
+              </li>
+            ) : null}
           </ul>
         </section>
 
@@ -167,7 +208,7 @@ export default function AdminDashboardPage() {
           </p>
 
           <ul className="mt-4 space-y-2">
-            {quickActions.map((action) => {
+            {actions.map((action) => {
               const Icon = action.icon;
               return (
                 <li key={action.label}>

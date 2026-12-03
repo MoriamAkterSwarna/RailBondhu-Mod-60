@@ -1,3 +1,5 @@
+import type { ScheduleTrain } from "@/types/schedule";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 export type Station = {
@@ -64,6 +66,8 @@ export const api = async <T>(path: string, init?: RequestInit): Promise<T> => {
     : `/api${path.startsWith("/") ? path : `/${path}`}`;
   return request<T>(normalized, init);
 };
+
+export const fetchSchedule = () => api<ScheduleTrain[]>("/trains/schedule");
 
 export type CustomerInfo = {
   name: string;
